@@ -2,7 +2,7 @@
 const TOD={ day:{top:'#3E8ED0',mid:'#93CDEF',bot:'#E8F4FA',sun:'#FFF4E0',si:1.6,sd:[60,110,40],hemi:.55,hs:'#E0F2FE',hg:'#4B5563',fog:'#CFE6F3',exp:.92,night:0},
   golden:{top:'#2B5A9C',mid:'#F4A261',bot:'#FFDDA6',sun:'#FFB060',si:2.1,sd:[150,38,60],hemi:.42,hs:'#FFD2A8',hg:'#4B3A3A',fog:'#E8B98C',exp:.98,night:.25},
   night:{top:'#03081A',mid:'#0B1733',bot:'#1E2D52',sun:'#9DB4FF',si:.32,sd:[-60,90,-40],hemi:.2,hs:'#3B4C7A',hg:'#0B1020',fog:'#0C162B',exp:1.05,night:1} };
-const FX={tod:'golden', k:1, from:null, to:null, skies:{}, quality:MOBILE?'low':'high'};
+const FX={tod:'day', k:1, from:null, to:null, skies:{}, quality:MOBILE?'low':'high'};
 const glowTex=canvasTex(64,64,(g)=>{ const r=g.createRadialGradient(32,32,0,32,32,32); r.addColorStop(0,'rgba(255,255,255,1)'); r.addColorStop(.35,'rgba(255,255,255,.45)'); r.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=r; g.fillRect(0,0,64,64); });
 
 function fxInit(){ Object.entries(TOD).forEach(([k,t])=>FX.skies[k]=canvasTex(4,256,(g,w,h)=>{ const gr=g.createLinearGradient(0,0,0,h); gr.addColorStop(0,t.top); gr.addColorStop(.6,t.mid); gr.addColorStop(1,t.bot); g.fillStyle=gr; g.fillRect(0,0,w,h); }));
@@ -17,13 +17,13 @@ function fxInit(){ Object.entries(TOD).forEach(([k,t])=>FX.skies[k]=canvasTex(4,
   const PG=new THREE.PlaneGeometry(1,1); PG.rotateX(-Math.PI/2); FX.pools=new THREE.InstancedMesh(PG,new THREE.MeshBasicMaterial({map:glowTex,color:'#FFC873',transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-6}),L.length);
   const o=new THREE.Object3D(); L.forEach((p,i)=>{ o.position.set(p.x,p.y+.2,p.z); o.scale.set(13,1,13); o.updateMatrix(); FX.pools.setMatrixAt(i,o.matrix); }); scene.add(FX.pools);
   /* clean intersections: plain asphalt over crossing lane lines on the downtown grid */
-  const GA=REAL.grid.ga, patch=new THREE.MeshStandardMaterial({color:'#30343C',roughness:.88,polygonOffset:true,polygonOffsetFactor:-3}); const P2=new THREE.PlaneGeometry(1,1); P2.rotateX(-Math.PI/2); const XS=REAL.grid.xs.filter(([x,z])=>nearRoad(x,z).d<-2);
+  const GA=REAL.grid.ga, patch=new THREE.MeshStandardMaterial({color:'#30343C',roughness:.88,polygonOffset:true,polygonOffsetFactor:-3}); const P2=new THREE.PlaneGeometry(1,1); P2.rotateX(-Math.PI/2); const XS=REAL.grid.xs.filter(([x,z])=>nearRoad(x,z).d<-2&&!inCore(x,z,4));
   const ip=new THREE.InstancedMesh(P2,patch,XS.length); XS.forEach(([x,z],i)=>{ o.position.set(x,roadY(x,z)+.125,z); o.rotation.set(0,GA,0); o.scale.set(7.4,1,7.4); o.updateMatrix(); ip.setMatrixAt(i,o.matrix); }); ip.receiveShadow=true; scene.add(ip);
   /* water that moves */
   if(W.water){ W.water.material.onBeforeCompile=s=>{ s.uniforms.uT=FX.uT={value:0}; s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP2;').replace('#include <project_vertex>','#include <project_vertex>\nvWP2=(modelMatrix*vec4(transformed,1.0)).xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uT; varying vec3 vWP2;').replace('#include <color_fragment>','#include <color_fragment>\nfloat rp=sin(vWP2.x*.35+uT*1.3)*sin(vWP2.z*.42-uT*1.1)+sin((vWP2.x+vWP2.z)*.9+uT*2.2)*.4; diffuseColor.rgb+=vec3(.08,.12,.14)*rp;'); }; W.water.material.needsUpdate=true; }
   if(W.statueSpot){ const st=makeRig(GLTF.crowd, mat('#D4A017',{metalness:.75,roughness:.25,emissive:'#6B4E00',emissiveIntensity:.25}), 1.7,'y'); st.root.position.y=W.statueSpot.y; W.statueSpot.g.add(st.root); rigPlay(st,'UpPoint'); W.statue=st; }
-  billboards(); birds(); drones(); portalSparks(); setTOD('golden',true); setQuality(FX.quality); }
+  billboards(); birds(); drones(); portalSparks(); setTOD('day',true); setQuality(FX.quality); }
 
 /* ---------- MoneyVerse billboards along the highways ---------- */
 function billboards(){ const ads=[['BotBank','Save first. Then buy.','#1D4ED8'],['BotU','Learn it before you earn it','#B91C1C'],['BotFactory','Kentucky-made. Bot-built.','#EA580C'],['BotMotors','Don\'t get played at the lot','#F59E0B'],['BotMarket','Price it right','#059669'],['Find Your Path','Kentucky careers start here','#15803D'],['BotPark','Build the startup','#7C3AED'],['Bot Tycoon','Build the empire','#BE185D']];

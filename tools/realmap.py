@@ -55,6 +55,45 @@ for r in CORE['roads']:
     pts=dedupe([P(*q) for q in r['pts']])
     if len(pts)>1 and sum(math.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(pts,pts[1:]))>3: roads.append({'name':'','kind':k,'pts':pts})
 import numpy as np, cv2
+# heal the traced network: extend dangling ends forward to the street they were heading into (labels/icons break the render)
+SEG=np.array([[a[0],a[1],b[0],b[1],ri] for ri,r in enumerate(roads) for a,b in zip(r['pts'],r['pts'][1:])],np.float64)
+def heal(ri,end):
+    pts=roads[ri]['pts']; e=np.array(pts[0] if end==0 else pts[-1],float); f=np.array(pts[1] if end==0 else pts[-2],float); d=e-f; Lh=np.hypot(*d)
+    if Lh<1e-6: return None
+    d/=Lh; A=SEG[:,0:2]; B=SEG[:,2:4]; v=B-A; den=d[0]*v[:,1]-d[1]*v[:,0]; ok=np.abs(den)>1e-9
+    w=A-e; t=np.where(ok,(w[:,0]*v[:,1]-w[:,1]*v[:,0])/np.where(ok,den,1),1e9); uu=np.where(ok,(w[:,0]*d[1]-w[:,1]*d[0])/np.where(ok,den,1),-1)
+    m=ok&(t>0.05)&(t<24)&(uu>=-0.02)&(uu<=1.02)
+    if m.any(): tt=t[m].min(); return [round(e[0]+d[0]*tt,1),round(e[1]+d[1]*tt,1)]
+    # otherwise snap to the nearest other street within 7
+    ap=e-A; vv=(v*v).sum(1)+1e-9; tp=np.clip((ap*v).sum(1)/vv,0,1); q=A+v*tp[:,None]; dist=np.hypot(*(q-e).T); dist[SEG[:,4]==ri]=1e9; j=dist.argmin()
+    return [round(q[j,0],1),round(q[j,1],1)] if dist[j]<7 else None
+# 1) bridge collinear breaks (straight streets split by label text)
+ends=[]
+for ri,r in enumerate(roads):
+    if r['name'] or len(r['pts'])<2: continue
+    for end in (0,1):
+        p=np.array(r['pts'][0] if end==0 else r['pts'][-1],float); q=np.array(r['pts'][1] if end==0 else r['pts'][-2],float); d=p-q; l=np.hypot(*d)
+        if l>1e-6: ends.append((ri,end,p,d/l))
+used=set(); rank={'res':0,'street':1,'major':2}
+for i,(ri,ei,p,d) in enumerate(ends):
+    if (ri,ei) in used: continue
+    best=None
+    for j,(rj,ej,q,e) in enumerate(ends):
+        if rj==ri or (rj,ej) in used: continue
+        v=q-p; Lg=np.hypot(*v)
+        if Lg<0.5 or Lg>75: continue
+        v/=Lg
+        if v@d<0.985 or -(v@e)<0.985: continue
+        if best is None or Lg<best[0]: best=(Lg,j)
+    if best:
+        rj,ej,q,e=ends[best[1]]; used.add((ri,ei)); used.add((rj,ej))
+        k=min(roads[ri]['kind'],roads[rj]['kind'],key=lambda k:rank[k]); roads.append({'name':'','kind':k,'pts':[[round(p[0],1),round(p[1],1)],[round(q[0],1),round(q[1],1)]]})
+SEG=np.array([[a[0],a[1],b[0],b[1],ri] for ri,r in enumerate(roads) for a,b in zip(r['pts'],r['pts'][1:])],np.float64)
+for ri,r in enumerate(roads):
+    if r['name'] or (len(r['pts'])==2 and ri>=len(roads)-len(used)//2): continue
+    for end in (0,1):
+        p=heal(ri,end)
+        if p: (r['pts'].insert(0,p) if end==0 else r['pts'].append(p))
 bld=[]
 for b in CORE['bld']:
     g=[P(*q) for q in b['poly']]

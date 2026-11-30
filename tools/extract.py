@@ -12,7 +12,7 @@ M=np.zeros((Y1-Y0,X1-X0,3),np.uint8)
 for im,x,y in T:
     ox,oy=int(round(x))-X0,int(round(y))-Y0; m=30
     M[oy+m:oy+1024-m,ox+m:ox+1024-m]=im[m:1024-m,m:1024-m]
-cv2.imwrite('/tmp/claude-0/-home-claude/a255b9b4-47f0-569a-8be7-518fe1fd78e8/scratchpad/mosaic.png',M[:,:,::-1])
+cv2.imwrite('tools/mosaic.png',M[:,:,::-1]); json.dump({'X0':X0,'Y0':Y0,'W':int(M.shape[1]),'H':int(M.shape[0]),'Z':Z},open('tools/mosaic.json','w'))
 r,gg,b=[M[:,:,i].astype(int) for i in range(3)]
 valid=(r+gg+b)>0
 bld=((r>=229)&(r<=234)&(abs(r-gg)<=1)&(b-r<=1)&(r-b<=1)&valid).astype(np.uint8)
